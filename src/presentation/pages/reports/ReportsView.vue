@@ -334,6 +334,11 @@
         </div>
       </div>
     </div>
+
+    <!-- Bütçe – Gerçekleşen (bina geneli, yukarıdaki filtrelerden bağımsız) -->
+    <div class="mt-8 pt-6 border-t-2 border-slate-200">
+      <BudgetComparisonPanel />
+    </div>
   </div>
 </template>
 
@@ -343,6 +348,7 @@ import tenantsService from '@/infrastructure/services/tenantsService'
 import ownersService from '@/infrastructure/services/ownersService'
 import utilityDebtsService from '@/infrastructure/services/utilityDebtsService'
 import PageHeader from '@/presentation/components/ui/PageHeader.vue'
+import BudgetComparisonPanel from './BudgetComparisonPanel.vue'
 import paymentsService from '@/infrastructure/services/paymentsService'
 import dashboardService from '@/infrastructure/services/dashboardService'
 import { toLocalIsoDate, todayLocalIso } from '@/core/utils/dateUtils'
@@ -358,7 +364,6 @@ const owners = ref([])
 const debtsData = ref([])
 const paymentsData = ref([])
 const openingBalance = ref(0) // Devreden bakiye (başlangıç tarihinden önceki net)
-const categoryComparison = ref(null) // Birim bazlı gelir/gider karşılaştırması (bina geneli)
 const filters = reactive({
   startDate: '',
   endDate: '',
@@ -434,22 +439,6 @@ const fetchData = async () => {
     debtsData.value = debts || []
     paymentsData.value = payments || []
 
-    // Birim bazlı karşılaştırma bina genelini ilgilendirir: ekranda gösterilmez,
-    // yalnızca kiracı / mal sahibi seçilmemiş (bina geneli) Excel/PDF raporlarına eklenir.
-    // Yetkisiz roller (viewer vb.) için sessizce boş geçilir.
-    categoryComparison.value = null
-    if (isBuildingWideReport.value) {
-      try {
-        categoryComparison.value = await dashboardService.getCategoryComparison({
-          startDate: filters.startDate || undefined,
-          endDate: filters.endDate || undefined,
-          debtorType: filters.debtorType
-        })
-      } catch (e) {
-        console.error('Birim bazlı karşılaştırma alınamadı:', e)
-      }
-    }
-
     // Devreden bakiye: yalnızca başlangıç tarihi seçiliyse anlamlı
     if (filters.startDate) {
       try {
@@ -485,9 +474,6 @@ const clearFilters = () => {
   filters.endDate = ''
   fetchData()
 }
-
-// Kiracı / mal sahibi seçili değilse rapor bina genelidir
-const isBuildingWideReport = computed(() => !filters.tenantId && !filters.ownerId)
 
 // Ekstre (sunucu PDF / e-posta): yalnızca tam olarak bir kiracı VEYA bir mal sahibi seçiliyken
 const { showSuccess, showError, showWarning } = useNotification()
@@ -531,29 +517,6 @@ const downloadServerStatement = () =>
 
 const emailStatement = () =>
   runStatementAction(a => documentsService.sendStatement(a), 'Ekstre e-postayla gönderildi.', 'Ekstre gönderilemedi.')
-
-// Birim bazlı karşılaştırma: backend kategorilerini Türkçe etiketlerle eşle
-const CATEGORY_LABELS = { Electricity: 'Elektrik', Water: 'Su', Aidat: 'Aidat' }
-
-const mapComparisonRow = (row) => ({
-  category: row.category,
-  label: CATEGORY_LABELS[row.category] || row.category,
-  accrued: Number(row.accrued || 0),
-  collected: Number(row.collected || 0),
-  expense: Number(row.expense || 0),
-  difference: Number(row.difference || 0)
-})
-
-const comparisonRows = computed(() => {
-  if (!isBuildingWideReport.value) return []
-  const rows = categoryComparison.value?.rows
-  return Array.isArray(rows) ? rows.map(mapComparisonRow) : []
-})
-
-const comparisonTotal = computed(() => {
-  const total = categoryComparison.value?.total
-  return total ? mapComparisonRow(total) : null
-})
 
 // Data Processing
 const reportItems = computed(() => {
@@ -743,29 +706,6 @@ const exportToExcel = async () => {
     {wch: 12}, {wch: 25}, {wch: 10}, {wch: 15}, {wch: 30}, {wch: 12}, {wch: 12}, {wch: 10}, {wch: 14}
   ]
   ws['!cols'] = wscols
-
-  // Birim bazlı karşılaştırma — ayrı sayfa (bina geneli)
-  if (comparisonRows.value.length > 0) {
-    const compData = comparisonRows.value.map(r => ({
-      'Kategori': r.label,
-      'Tahakkuk': r.accrued,
-      'Tahsilat': r.collected,
-      'Gider': r.expense,
-      'Fark (Tahsilat - Gider)': r.difference
-    }))
-    if (comparisonTotal.value) {
-      compData.push({
-        'Kategori': 'TOPLAM',
-        'Tahakkuk': comparisonTotal.value.accrued,
-        'Tahsilat': comparisonTotal.value.collected,
-        'Gider': comparisonTotal.value.expense,
-        'Fark (Tahsilat - Gider)': comparisonTotal.value.difference
-      })
-    }
-    const compWs = XLSX.utils.json_to_sheet(compData)
-    compWs['!cols'] = [{wch: 14}, {wch: 14}, {wch: 14}, {wch: 14}, {wch: 22}]
-    XLSX.utils.book_append_sheet(wb, compWs, "Birim Karsilastirma")
-  }
 
   XLSX.writeFile(wb, `Akyildiz_Finans_Raporu_${todayLocalIso()}.xlsx`)
 }
@@ -1039,9 +979,7 @@ const exportToPDF = async () => {
 
   const showOpening = hasOpeningBalance.value
   const tbH = showOpening ? 44 : 32
-  let summaryBottomY = finalY
   if (finalY < pageH - (tbH + 6)) {
-    summaryBottomY = finalY + tbH
     const tbW = 88
     const tbX = pageW - margin - tbW
 
@@ -1092,92 +1030,6 @@ const exportToPDF = async () => {
       `Toplam ${reportItems.value.length} kayit listelenmistir.`,
       margin, finalY + 10
     )
-  }
-
-  // ── Birim bazlı karşılaştırma tablosu (bina geneli) ────────────────────────
-  if (comparisonRows.value.length > 0) {
-    const compRows = comparisonRows.value.map(r => ({
-      category: r.label,
-      accrued:  formatCurrency(r.accrued),
-      collected: formatCurrency(r.collected),
-      expense:  formatCurrency(r.expense),
-      diff:     formatCurrency(r.difference),
-      _diffNeg: r.difference < 0
-    }))
-    if (comparisonTotal.value) {
-      compRows.push({
-        category: 'TOPLAM',
-        accrued:  formatCurrency(comparisonTotal.value.accrued),
-        collected: formatCurrency(comparisonTotal.value.collected),
-        expense:  formatCurrency(comparisonTotal.value.expense),
-        diff:     formatCurrency(comparisonTotal.value.difference),
-        _diffNeg: comparisonTotal.value.difference < 0,
-        _isTotal: true
-      })
-    }
-
-    let compStartY = summaryBottomY + 12
-    // Yeni sayfaya taşıması gerekiyorsa autoTable kendisi halleder; başlık için yer ayır.
-    if (compStartY > pageH - 40) {
-      doc.addPage()
-      drawPageHeader(false)
-      drawPageFooter(doc.internal.getNumberOfPages(), doc.internal.getNumberOfPages())
-      compStartY = 32
-    }
-
-    doc.setTextColor(...NAVY)
-    doc.setFontSize(8)
-    doc.text('BIRIM BAZLI KARSILASTIRMA (BINA GENELI)', margin, compStartY)
-    doc.setDrawColor(...NAVY)
-    doc.setLineWidth(0.4)
-    doc.line(margin, compStartY + 2, pageW - margin, compStartY + 2)
-
-    autoTable(doc, {
-      columns: [
-        { header: 'Kategori',            dataKey: 'category'  },
-        { header: 'Tahakkuk',            dataKey: 'accrued'   },
-        { header: 'Tahsilat',            dataKey: 'collected' },
-        { header: 'Gider',               dataKey: 'expense'   },
-        { header: 'Fark (Tahsilat-Gider)', dataKey: 'diff'    },
-      ],
-      body: compRows,
-      startY: compStartY + 5,
-      margin: { left: margin, right: margin, bottom: 18 },
-      styles: {
-        fontSize: 8, font: 'Arial',
-        cellPadding: { top: 3, right: 4, bottom: 3, left: 4 },
-        textColor: [30, 30, 30], lineColor: [215, 220, 228], lineWidth: 0.1,
-      },
-      headStyles: {
-        fillColor: NAVY, textColor: WHITE, fontSize: 8, fontStyle: 'normal',
-        cellPadding: { top: 4, right: 4, bottom: 4, left: 4 }, halign: 'center',
-      },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: {
-        category:  { cellWidth: 50, fontStyle: 'normal' },
-        accrued:   { halign: 'right' },
-        collected: { halign: 'right', textColor: GREEN },
-        expense:   { halign: 'right', textColor: RED },
-        diff:      { halign: 'right' },
-      },
-      didParseCell(data) {
-        if (data.section !== 'body') return
-        const raw = data.row.raw
-        if (raw._isTotal) {
-          data.cell.styles.fontStyle = 'normal'
-          data.cell.styles.fillColor = [240, 242, 248]
-        }
-        if (data.column.dataKey === 'diff') {
-          data.cell.styles.textColor = raw._diffNeg ? RED : GREEN
-        }
-      },
-      willDrawPage(data) {
-        if (data.pageNumber > 1) drawPageHeader(false)
-      },
-      didDrawPage(data) {
-        drawPageFooter(data.pageNumber, doc.internal.getNumberOfPages())
-      }
-    })
   }
 
   doc.save(`Akyildiz_Finansal_Rapor_${dateStr}.pdf`)

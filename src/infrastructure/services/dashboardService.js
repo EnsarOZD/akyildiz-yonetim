@@ -35,13 +35,11 @@ class DashboardService {
         return api.get('/reports/opening-balance', params)
     }
 
-    // Birim bazlı gelir/gider karşılaştırması (Elektrik, Su, Aidat) - bina geneli
-    async getCategoryComparison({ startDate, endDate, debtorType } = {}) {
-        const params = {}
-        if (startDate) params.startDate = startDate
-        if (endDate) params.endDate = endDate
-        if (debtorType && debtorType !== 'All') params.debtorType = debtorType
-        return api.get('/reports/category-comparison', params)
+    // Bütçe – gerçekleşen raporu (nakit bazlı). month boşsa tüm yıl; yearToDate yalnız ay seçiliyken döner.
+    async getBudgetComparison({ year, month } = {}) {
+        const params = { year }
+        if (month) params.month = month
+        return api.get('/reports/budget-comparison', params)
     }
 }
 
