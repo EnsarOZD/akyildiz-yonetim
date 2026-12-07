@@ -1,5 +1,5 @@
 <template>
-  <section class="app-card" aria-labelledby="budget-comparison-title">
+  <section v-if="canView" class="app-card" aria-labelledby="budget-comparison-title">
     <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-5">
       <div>
         <h2 id="budget-comparison-title" class="text-base font-black text-slate-800 tracking-tight">Bütçe – Gerçekleşen</h2>
@@ -48,7 +48,7 @@
               <th v-if="data.yearToDate" colspan="4" class="th-cell text-center border-b border-[#d9e7f2] border-l">Yıl başından bugüne</th>
             </tr>
             <tr>
-              <th class="th-cell text-right">Bütçe</th>
+              <th class="th-cell text-right">{{ budgetLabel }}</th>
               <th class="th-cell text-right">Gerçekleşen</th>
               <th class="th-cell text-right">Fark</th>
               <th class="th-cell text-right">%</th>
@@ -80,12 +80,12 @@
               <td class="px-3 py-2 text-[13px] font-black text-slate-800">Toplam</td>
               <td class="num font-black">{{ money(data.period.totalBudget) }}</td>
               <td class="num font-black">{{ money(data.period.totalActual) }}</td>
-              <td class="num font-black" :class="diffClass(data.period.totalActual - data.period.totalBudget)">{{ money(data.period.totalActual - data.period.totalBudget) }}</td>
+              <td class="num font-black" :class="diffClass(diff(data.period.totalActual, data.period.totalBudget))">{{ money(diff(data.period.totalActual, data.period.totalBudget)) }}</td>
               <td class="num font-black text-slate-500">{{ pct(data.period.totalActual, data.period.totalBudget) }}</td>
               <template v-if="data.yearToDate">
                 <td class="num font-black border-l">{{ money(data.yearToDate.totalBudget) }}</td>
                 <td class="num font-black">{{ money(data.yearToDate.totalActual) }}</td>
-                <td class="num font-black" :class="diffClass(data.yearToDate.totalActual - data.yearToDate.totalBudget)">{{ money(data.yearToDate.totalActual - data.yearToDate.totalBudget) }}</td>
+                <td class="num font-black" :class="diffClass(diff(data.yearToDate.totalActual, data.yearToDate.totalBudget))">{{ money(diff(data.yearToDate.totalActual, data.yearToDate.totalBudget)) }}</td>
                 <td class="num font-black text-slate-500">{{ pct(data.yearToDate.totalActual, data.yearToDate.totalBudget) }}</td>
               </template>
             </tr>
@@ -105,6 +105,7 @@
             <div><dt>Tahsil edilen aidat (KDV hariç)</dt><dd>{{ money(blk.s.aidatCollectedNet) }}</dd></div>
             <div><dt>Gider payı (KDV hariç)</dt><dd>{{ money(blk.s.costShare) }}</dd></div>
             <div><dt class="font-black text-slate-800">Yönetim payı (gelir, KDV hariç)</dt><dd class="font-black">{{ money(blk.s.managementShare) }}</dd></div>
+            <div v-if="feeRateLabel"><dt>Yönetim ücreti oranı</dt><dd>{{ feeRateLabel }}</dd></div>
           </dl>
 
           <p class="sub-title">Sonuç</p>
@@ -121,7 +122,7 @@
             <div><dt>Elektrik ödenen (KDV dahil)</dt><dd>{{ money(blk.s.electricityPaid) }}</dd></div>
             <div>
               <dt>Elektrik farkı (KDV dahil)</dt>
-              <dd :class="diffClass(blk.s.electricityPaid - blk.s.electricityCollected)">{{ money(blk.s.electricityCollected - blk.s.electricityPaid) }}</dd>
+              <dd :class="diffClass(diff(blk.s.electricityPaid, blk.s.electricityCollected))">{{ money(diff(blk.s.electricityCollected, blk.s.electricityPaid)) }}</dd>
             </div>
             <div v-if="blk.s.waterCollected > 0"><dt>Su tahsilatı (KDV dahil)</dt><dd>{{ money(blk.s.waterCollected) }}</dd></div>
           </dl>
@@ -139,8 +140,12 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import dashboardService from '@/infrastructure/services/dashboardService'
 import { formatCurrency } from '@/core/utils/currencyUtils'
+import { useAuthStore } from '@/application/stores/auth'
 
 const MONTH_NAMES = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
+
+const authStore = useAuthStore()
+const canView = computed(() => ['admin', 'manager'].includes(authStore.role))
 
 const now = new Date()
 const year = ref(now.getFullYear())
@@ -157,6 +162,13 @@ const yearOptions = computed(() => {
 const periodLabel = computed(() => (data.value?.month ? `${MONTH_NAMES[data.value.month - 1]} ${data.value.year}` : `${data.value?.year ?? ''} yılı`))
 
 // Değerler API'den geldiği gibi gösterilir; yalnızca "%" ve Fark (toplam satırı) istemcide hesaplanır.
+const diff = (a, b) => Math.round((Number(a) - Number(b)) * 100) / 100
+const budgetLabel = computed(() => (data.value?.month ? 'Bütçe' : 'Bütçe (yıllık)'))
+const feeRateLabel = computed(() => {
+  const r = data.value?.managementFeeRate
+  if (r === null || r === undefined) return ''
+  return `%${(Math.round(Number(r) * 10000) / 100).toString().replace('.', ',')}`
+})
 const money = (v) => formatCurrency(v ?? 0)
 const pct = (actual, budget) => (Number(budget) > 0 ? `%${((Number(actual) / Number(budget)) * 100).toFixed(1).replace('.', ',')}` : '—')
 const diffClass = (d) => (d > 0 ? 'text-red-500' : d < 0 ? 'text-emerald-600' : 'text-slate-500')
@@ -170,6 +182,7 @@ const blocks = computed(() => {
 
 let requestSeq = 0
 const load = async () => {
+  if (!canView.value) return
   const seq = ++requestSeq
   loading.value = true
   error.value = ''
@@ -186,28 +199,37 @@ const load = async () => {
 }
 
 onMounted(load)
-watch([year, month], load)
+watch([year, month, canView], load)
 
 // Excel: iki sayfa (Dönem, Yıl başından bugüne), aynı satır düzeni
+const excelPeriodTitle = (sheetName) => {
+  const d = data.value
+  if (!d.month) return `Bütçe – Gerçekleşen · ${d.year} (tüm yıl)`
+  if (sheetName === 'Dönem') return `Bütçe – Gerçekleşen · ${MONTH_NAMES[d.month - 1]} ${d.year}`
+  const range = d.month === 1 ? MONTH_NAMES[0] : `${MONTH_NAMES[0]}–${MONTH_NAMES[d.month - 1]}`
+  return `Yıl başından bugüne · ${range} ${d.year}`
+}
+
 const sectionRows = (s) => {
-  const rows = [['Gider kategorileri (KDV hariç)', 'Bütçe', 'Gerçekleşen', 'Fark', '%']]
+  const rows = [['Gider kategorileri (KDV hariç)', budgetLabel.value, 'Gerçekleşen', 'Fark', '%']]
   for (const c of s.categories) {
-    rows.push([c.name, c.budget, c.actual, c.difference, Number(c.budget) > 0 ? c.actual / c.budget : '—'])
+    rows.push([c.name, c.budget, c.actual, diff(c.actual, c.budget), Number(c.budget) > 0 ? c.actual / c.budget : '—'])
   }
-  rows.push(['Toplam', s.totalBudget, s.totalActual, s.totalActual - s.totalBudget, Number(s.totalBudget) > 0 ? s.totalActual / s.totalBudget : '—'])
+  rows.push(['Toplam', s.totalBudget, s.totalActual, diff(s.totalActual, s.totalBudget), Number(s.totalBudget) > 0 ? s.totalActual / s.totalBudget : '—'])
   rows.push([])
   rows.push(['Tahsilat özeti', 'Tutar'])
   rows.push(['Tahsil edilen aidat (KDV dahil)', s.aidatCollectedGross])
   rows.push(['Tahsil edilen aidat (KDV hariç)', s.aidatCollectedNet])
   rows.push(['Gider payı (KDV hariç)', s.costShare])
   rows.push(['Yönetim payı (gelir, KDV hariç)', s.managementShare])
+  if (feeRateLabel.value) rows.push(['Yönetim ücreti oranı', feeRateLabel.value])
   rows.push([])
   rows.push([s.fundBalance < 0 ? 'Gider fonu açığı (KDV hariç)' : 'Gider fonu fazlası (KDV hariç)', s.fundBalance])
   rows.push([])
   rows.push(['Yansıtılan giderler (KDV dahil)', 'Tutar'])
   rows.push(['Elektrik tahsilatı (KDV dahil)', s.electricityCollected])
   rows.push(['Elektrik ödenen (KDV dahil)', s.electricityPaid])
-  rows.push(['Elektrik farkı (KDV dahil)', s.electricityCollected - s.electricityPaid])
+  rows.push(['Elektrik farkı (KDV dahil)', diff(s.electricityCollected, s.electricityPaid)])
   if (s.waterCollected > 0) rows.push(['Su tahsilatı (KDV dahil)', s.waterCollected])
   return rows
 }
@@ -221,6 +243,9 @@ const exportExcel = async () => {
 
   for (const { name, s } of sheets) {
     const ws = wb.addWorksheet(name)
+    const title = ws.addRow([excelPeriodTitle(name)])
+    title.font = { bold: true }
+    ws.addRow([])
     sectionRows(s).forEach((r) => {
       const row = ws.addRow(r)
       row.eachCell((cell, col) => {

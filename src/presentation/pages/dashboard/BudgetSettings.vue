@@ -71,7 +71,7 @@
       </div>
 
       <div class="flex items-center gap-3 pt-2">
-        <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !valid" @click="save">
+        <button type="button" class="btn btn-sm btn-primary" :disabled="saving || loading || !valid" @click="save">
           <span v-if="saving" class="loading loading-spinner loading-xs"></span>
           Kaydet
         </button>
@@ -113,10 +113,13 @@ const valid = computed(() =>
   lines.value.every(l => Number.isFinite(Number(l.monthlyAmount)) && l.monthlyAmount !== '' && l.monthlyAmount >= 0)
 )
 
+let requestSeq = 0
 const load = async () => {
+  const seq = ++requestSeq
   loading.value = true
   try {
     const data = await budgetService.getBudget(year.value)
+    if (seq !== requestSeq) return
     const byCategory = new Map((data?.lines || []).map(l => [l.category, l]))
     // Kategori sırası sabit: backend eksik satır döndürse bile 6 satır gösterilir
     lines.value = BUDGET_CATEGORIES.map(c => ({
@@ -128,16 +131,17 @@ const load = async () => {
     notes.value = data?.notes || ''
     exists.value = !!data?.exists
   } catch (e) {
+    if (seq !== requestSeq) return
     showError('Bütçe yüklenemedi.')
     lines.value = BUDGET_CATEGORIES.map(c => ({ category: c.value, name: c.name, monthlyAmount: 0 }))
     exists.value = true // hata durumunda yanıltıcı "girilmemiş" uyarısı gösterme
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
 const save = async () => {
-  if (!valid.value) return
+  if (!valid.value || loading.value) return
   saving.value = true
   try {
     await budgetService.saveBudget(year.value, {
