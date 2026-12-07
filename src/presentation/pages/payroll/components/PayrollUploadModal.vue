@@ -11,12 +11,13 @@
           <ul class="list-disc pl-4"><li v-for="(w, i) in preview.warnings" :key="i">{{ w }}</li></ul>
         </div>
 
+        <div class="text-xs text-slate-500">Gidere yazılacak tutarlar<span v-if="hasUnknown"> (yalnızca sistemdeki personel; İcmal net toplamı {{ formatMoney(preview.totals.netTotal) }})</span></div>
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Net toplam</div><div class="font-bold">{{ formatMoney(preview.totals.netTotal) }}</div></div>
-          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Gelir + damga vergisi</div><div class="font-bold">{{ formatMoney(preview.totals.incomeTax + preview.totals.stampTax) }}</div></div>
-          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">SGK primi</div><div class="font-bold">{{ formatMoney(preview.totals.sgkPremium) }}</div></div>
-          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">İşsizlik sigortası</div><div class="font-bold">{{ formatMoney(preview.totals.unemploymentInsurance) }}</div></div>
-          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Firma maliyeti</div><div class="font-bold">{{ formatMoney(preview.totals.employerCost) }}</div></div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Net toplam</div><div class="font-bold">{{ formatMoney(totals.netTotal) }}</div></div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Gelir + damga vergisi</div><div class="font-bold">{{ formatMoney(totals.incomeTax + totals.stampTax) }}</div></div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">SGK primi</div><div class="font-bold">{{ formatMoney(totals.sgkPremium) }}</div></div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">İşsizlik sigortası</div><div class="font-bold">{{ formatMoney(totals.unemploymentInsurance) }}</div></div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2"><div class="text-xs text-slate-500">Firma maliyeti</div><div class="font-bold">{{ formatMoney(totals.employerCost) }}</div></div>
         </div>
 
         <div class="overflow-x-auto">
@@ -76,6 +77,7 @@ const busy = ref(false)
 const saving = ref(false)
 const confirmUnknown = ref(false)
 const hasUnknown = computed(() => (preview.value?.notInSystem?.length ?? 0) > 0)
+const totals = computed(() => preview.value?.expenseTotals ?? preview.value?.totals ?? {})
 const canSave = computed(() => !!preview.value && !busy.value && !saving.value && (!hasUnknown.value || confirmUnknown.value))
 
 const label = computed(() => {
