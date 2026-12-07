@@ -73,6 +73,27 @@
         </div>
       </div>
 
+      <!-- KDV oranı ve Bütçe kategorisi -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">KDV oranı</span>
+          </label>
+          <select v-model.number="vatSelect" class="select select-bordered w-full" data-testid="expense-vat-select">
+            <option v-for="r in VAT_OPTIONS" :key="r" :value="r">{{ formatVatRate(r) }}</option>
+          </select>
+        </div>
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text">Bütçe kategorisi</span>
+          </label>
+          <select v-model="categorySelect" class="select select-bordered w-full" data-testid="expense-category-select">
+            <option value="">Varsayılan (türe göre: {{ getDefaultCategoryName(expense.type) }})</option>
+            <option v-for="c in BUDGET_CATEGORIES" :key="c.value" :value="c.value">{{ c.name }}</option>
+          </select>
+        </div>
+      </div>
+
       <!-- Başlık -->
       <div class="form-control">
         <label class="label">
@@ -187,6 +208,9 @@
 import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import BaseModal from '@/presentation/components/common/BaseModal.vue'
 import { useDirtyGuard } from '@/application/composables/useDirtyGuard'
+import {
+  BUDGET_CATEGORIES, VAT_OPTIONS, formatVatRate, getDefaultVatRate, getDefaultCategoryName
+} from '@/core/constants/budget'
 import { formatCurrency, parseCurrency, formatInputCurrency } from '@/core/utils/currencyUtils'
 
 const props = defineProps(['visible', 'expense', 'types', 'editMode', 'loading', 'error'])
@@ -198,6 +222,20 @@ const showPreview = ref(false)
 const localError = ref(null)
 const errors = ref({})
 const displayAmount = ref('')
+
+// KDV oranı: expense.vatRate == null ise türün varsayılanı gösterilir (tür değişince ön-dolum kendiliğinden güncellenir).
+// Varsayılan oran seçili bırakılırsa null yazılır, elle farklı bir oran seçilirse o oran saklanır.
+const vatSelect = computed({
+  get: () => props.expense.vatRate ?? getDefaultVatRate(props.expense.type),
+  set: (v) => {
+    props.expense.vatRate = Number(v) === getDefaultVatRate(props.expense.type) ? null : Number(v)
+  }
+})
+
+const categorySelect = computed({
+  get: () => props.expense.budgetCategoryOverride ?? '',
+  set: (v) => { props.expense.budgetCategoryOverride = v || null }
+})
 
 // Initialize display amount
 watch(() => props.expense.amount, (newVal) => {

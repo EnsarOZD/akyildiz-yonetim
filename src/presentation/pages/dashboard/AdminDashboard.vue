@@ -120,6 +120,7 @@ import Owners from '../owners/Owners.vue'
 import UserManagement from './UserManagement.vue'
 import BankSettings from './BankSettings.vue'
 import BrandingSettings from './BrandingSettings.vue'
+import BudgetSettings from './BudgetSettings.vue'
 import { useTenantsStore } from '@/application/stores/tenants'
 import TargetedNotificationModal from '../notifications/components/TargetedNotificationModal.vue'
 
@@ -137,6 +138,7 @@ const tabComponents = {
   users: UserManagement,
   banks: BankSettings,
   branding: BrandingSettings,
+  budget: BudgetSettings,
 }
 
 // SVG icon components for tabs
@@ -163,11 +165,18 @@ const BrandingIcon = defineComponent({
   ])
 })
 
+const BudgetIcon = defineComponent({
+  render: () => h('svg', { fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
+    h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '1.75', d: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h-4.5M15 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z' })
+  ])
+})
+
 const tabs = computed(() => [
   { key: 'owners', label: 'Mal Sahipleri',      icon: OwnersIcon, badge: tabCounts.owners || null },
   { key: 'users',  label: 'Kullanıcı Yönetimi', icon: UsersIcon,  badge: tabCounts.users || null },
   { key: 'banks',  label: 'Bankalar',           icon: BanksIcon },
   { key: 'branding', label: 'Kurum Bilgileri',  icon: BrandingIcon },
+  { key: 'budget', label: 'Bütçe',            icon: BudgetIcon },
 ])
 
 const currentComponent = computed(() => tabComponents[activeTab.value] ?? null)

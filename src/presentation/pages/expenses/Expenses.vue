@@ -443,7 +443,9 @@ const newExpense = ref({
   amount: '',
   type: 'Other',
   description: '',
-  receiptNumber: ''
+  receiptNumber: '',
+  vatRate: null,
+  budgetCategoryOverride: null
 })
 
 /** API çağrıları */
@@ -481,7 +483,9 @@ const fetchExpenses = async () => {
 const startEdit = (expense) => {
   newExpense.value = {
     ...expense,
-    expenseDate: datePart(expense.expenseDate)
+    expenseDate: datePart(expense.expenseDate),
+    vatRate: expense.vatRate ?? null,
+    budgetCategoryOverride: expense.budgetCategoryOverride ?? null
   }
   selectedExpenseId.value = expense.id
   editMode.value = true
@@ -494,7 +498,9 @@ const openNewExpenseModal = () => {
     amount: '',
     type: 'Other',
     description: '',
-    receiptNumber: ''
+    receiptNumber: '',
+    vatRate: null,
+    budgetCategoryOverride: null
   }
   editMode.value = false
   selectedExpenseId.value = null
@@ -507,7 +513,9 @@ const cancelEdit = () => {
     amount: '',
     type: 'Other',
     description: '',
-    receiptNumber: ''
+    receiptNumber: '',
+    vatRate: null,
+    budgetCategoryOverride: null
   }
   editMode.value = false
   selectedExpenseId.value = null
@@ -557,7 +565,10 @@ const saveExpense = async (expenseData) => {
       type: getExpenseTypeString(expenseData.type),
       expenseDate: new Date(expenseData.expenseDate).toISOString(),
       description: expenseData.description?.trim() || '',
-      receiptNumber: expenseData.receiptNumber?.trim() || null
+      receiptNumber: expenseData.receiptNumber?.trim() || null,
+      // Güncelleme bu iki alanı koşulsuz yazar; her zaman gönderilmeli (null = türün varsayılanı)
+      vatRate: expenseData.vatRate ?? null,
+      budgetCategoryOverride: expenseData.budgetCategoryOverride || null
     }
 
     if (editMode.value && selectedExpenseId.value) {
