@@ -109,6 +109,43 @@
           </label>
           <p class="text-xs text-slate-600">Açıkken her yeni tamamlanan ödemenin makbuzu ödeyenin e-posta adresine hemen gönderilir. Kapalıyken ödemeler yine numaralanır; makbuz Ödemeler sayfasından elle gönderilebilir.</p>
         </div>
+        <div class="space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-widest text-slate-500">Banka senkronu</h4>
+          <label class="label cursor-pointer justify-start gap-3">
+            <input type="checkbox" class="toggle toggle-primary" v-model="settings.bankSyncEnabled" />
+            <span class="label-text">Banka hareketlerini otomatik çek</span>
+          </label>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="form-control">
+              <label class="label"><span class="label-text">Başlangıç tarihi (açmak için zorunlu)</span></label>
+              <input type="date" v-model="settings.bankSyncStartDate" class="input input-bordered w-full" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Banka adresi</span></label>
+              <input type="url" v-model="settings.bankSyncBaseUrl" class="input input-bordered w-full" placeholder="https://..." />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Çekim aralığı (dk, 5-120)</span></label>
+              <input type="number" min="5" max="120" v-model.number="settings.bankSyncIntervalMinutes" class="input input-bordered w-full" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Eskime uyarısı (dk, 15-1440)</span></label>
+              <input type="number" min="15" max="1440" v-model.number="settings.bankSyncStaleAfterMinutes" class="input input-bordered w-full" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Elle girilmiş ödeme çakışma günü (0-15)</span></label>
+              <input type="number" min="0" max="15" v-model.number="settings.bankSyncDuplicateWindowDays" class="input input-bordered w-full" />
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="button" class="btn btn-sm btn-outline gap-2" :disabled="bankSyncing" @click="syncBankNow">
+              <span v-if="bankSyncing" class="loading loading-spinner loading-xs"></span>
+              Şimdi çek
+            </button>
+            <router-link to="/bank-movements" class="link text-sm">Banka hareketleri</router-link>
+          </div>
+          <p class="text-xs text-slate-600">Yalnızca gelen paralar işlenir. Ayar değişikliği için önce yukarıdaki Kaydet düğmesine basın; "Şimdi çek" kayıtlı ayarları kullanır.</p>
+        </div>
         <p class="text-xs text-slate-500">Otomatik işler her gün 09:00'dan sonra çalışır.</p>
         <p v-if="settingsError" class="text-sm text-red-600 font-medium">{{ settingsError }}</p>
         <div class="flex justify-end">
@@ -271,6 +308,7 @@ import { ref, onMounted } from 'vue'
 import PageHeader from '@/presentation/components/ui/PageHeader.vue'
 import ConfirmModal from '@/presentation/components/common/ConfirmModal.vue'
 import AidatInvoicePanel from './components/AidatInvoicePanel.vue'
+import bankMovementsService from '@/infrastructure/services/bankMovementsService'
 import automationService from '@/infrastructure/services/automationService'
 import { useNotification } from '@/application/composables/useNotification'
 import { invalidateFinanceCaches } from '@/application/stores/cacheInvalidation'
@@ -287,7 +325,13 @@ const defaultSettings = () => ({
   statementsMonthlyEnabled: false,
   receiptsAutoEmailEnabled: false,
   daysBeforeDue: 3,
-  overdueRepeatDays: 7
+  overdueRepeatDays: 7,
+  bankSyncEnabled: false,
+  bankSyncStartDate: '',
+  bankSyncBaseUrl: '',
+  bankSyncIntervalMinutes: 10,
+  bankSyncStaleAfterMinutes: 60,
+  bankSyncDuplicateWindowDays: 3
 })
 
 const settings = ref(defaultSettings())
@@ -311,6 +355,19 @@ const previousPeriod = (() => {
   const d = new Date(now.getFullYear(), now.getMonth() - 1, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 })()
+
+const bankSyncing = ref(false)
+const syncBankNow = async () => {
+  bankSyncing.value = true
+  try {
+    await bankMovementsService.syncNow()
+    showSuccess('Banka hareketleri çekildi.')
+  } catch (e) {
+    showError(errorText(e, 'Banka hareketleri çekilemedi.'))
+  } finally {
+    bankSyncing.value = false
+  }
+}
 
 const remindersRunning = ref(false)
 const showRemindersConfirm = ref(false)
@@ -354,6 +411,8 @@ const loadSettings = async () => {
   try {
     const s = await automationService.getSettings()
     settings.value = { ...defaultSettings(), ...(s || {}) }
+    // <input type="date"> 'yyyy-MM-dd' bekler
+    settings.value.bankSyncStartDate = String(settings.value.bankSyncStartDate || '').slice(0, 10)
     savedSettings.value = { ...settings.value }
   } catch (e) {
     showError(errorText(e, 'Ayarlar yüklenemedi.'))
@@ -369,6 +428,7 @@ const saveSettings = async () => {
     // remindersStartDate sunucu tarafından yönetilir (salt okunur), gönderilmez
     const payload = { ...settings.value }
     delete payload.remindersStartDate
+    payload.bankSyncStartDate = payload.bankSyncStartDate || null
     await automationService.saveSettings(payload)
     showSuccess('Otomasyon ayarları kaydedildi.')
     // kayıtlı durumu ve sunucunun yazdığı hatırlatma başlangıcını yenile

@@ -28,6 +28,7 @@ const Profile = () => import('../pages/users/ProfileView.vue')
 const MyProperties = () => import('../pages/owners/MyPropertiesView.vue')
 const MyTenants = () => import('../pages/owners/MyTenantsView.vue')
 const OwnerDashboard = () => import('../pages/owners/OwnerDashboardView.vue')
+const BankMovements = () => import('../pages/bank-movements/BankMovementsView.vue')
 const Automation = () => import('../pages/automation/AutomationView.vue')
 const Payroll = () => import('../pages/payroll/Payroll.vue')
 const AidatPanel = () => import('../pages/expenses/AidatPanel.vue')
@@ -47,6 +48,7 @@ const routes = [
   { path: '/electricity', name: 'Electricity', component: Electricity, meta: { requiresAuth: true, roles: ['admin', 'manager', 'dataentry'] } },
   { path: '/flats', name: 'Flats', component: Flats, meta: { requiresAuth: true, roles: ['admin', 'manager', 'dataentry'] } },
   { path: '/reports', name: 'Reports', component: Reports, meta: { requiresAuth: true, roles: ['admin', 'manager', 'observer'] } },
+  { path: '/bank-movements', name: 'BankMovements', component: BankMovements, meta: { requiresAuth: true, roles: ['admin', 'manager'] } },
   { path: '/automation', name: 'Automation', component: Automation, meta: { requiresAuth: true, roles: ['admin', 'manager'] } },
   { path: '/payroll', name: 'Payroll', component: Payroll, meta: { requiresAuth: true, roles: ['admin', 'manager'] } },
   { path: '/aidat-definitions', name: 'AidatDefinitions', component: AidatPanel, meta: { requiresAuth: true, roles: ['admin', 'manager', 'dataentry'] } },
