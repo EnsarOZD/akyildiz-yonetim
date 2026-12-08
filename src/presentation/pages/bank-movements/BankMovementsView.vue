@@ -83,7 +83,7 @@
                     <button v-if="canRecord(m)" class="btn btn-xs btn-primary" @click="openRecord(m)">Kaydet</button>
                     <button v-if="canLink(m)" class="btn btn-xs btn-outline" @click="openLink(m)">Mevcut ödemeye bağla</button>
                     <button v-if="canIgnore(m)" class="btn btn-xs btn-ghost" @click="openNote(m, 'ignore')">Yok say</button>
-                    <button v-if="m.paymentId && m.reason === 'ReversedInBank'" class="btn btn-xs btn-error btn-outline" @click="askCancel(m)">Ödemeyi iptal et</button>
+                    <button v-if="canCancelPayment(m)" class="btn btn-xs btn-error btn-outline" @click="askCancel(m)">Ödemeyi iptal et</button>
                     <button v-if="m.paymentId" class="btn btn-xs btn-outline" @click="openNote(m, 'keep')">Ödemeyi koru</button>
                   </template>
                 </div>
@@ -123,7 +123,7 @@
     <ConfirmModal
       :isOpen="showCancel"
       title="Ödeme İptal Edilecek"
-      message="Bankada geri alınan hareketin ödemesi iptal edilecek. Devam etmek istiyor musunuz?"
+      :message="cancelMessage"
       confirmLabel="Evet, İptal Et"
       confirmClass="btn-error"
       :loading="cancelling"
@@ -143,7 +143,7 @@ import LinkPaymentModal from './components/LinkPaymentModal.vue'
 import bankMovementsService, { bankErrorText as errorText } from '@/infrastructure/services/bankMovementsService'
 import { useNotification } from '@/application/composables/useNotification'
 
-const { showSuccess, showError } = useNotification()
+const { showSuccess, showError, showWarning } = useNotification()
 
 const REASON_LABELS = {
   UnmappedCari: 'Eşlenmemiş cari',
@@ -163,10 +163,13 @@ const STATUS_LABELS = {
 const reasonLabel = (r) => REASON_LABELS[r] || r
 const statusLabel = (s) => STATUS_LABELS[s] || s
 
+const OTHER_TAB = 'other'
 const tabs = [
   { value: 'Pending', label: 'Bekleyenler' },
   { value: 'Recorded', label: 'Kaydedilenler' },
-  { value: 'Ignored', label: 'Yok sayılanlar' }
+  { value: 'Ignored', label: 'Yok sayılanlar' },
+  // Ödemeye bağlanan, ödemesi korunan/iptal edilen ve atlanan hareketler
+  { value: OTHER_TAB, label: 'Diğer' }
 ]
 const tab = ref('Pending')
 const page = ref(1)
@@ -204,9 +207,15 @@ const formatDateTime = (v, local = false) => {
 
 const hasPayment = (m) => !!m.paymentId
 const reversed = (m) => m.reason === 'ReversedInBank'
-const canRecord = (m) => !hasPayment(m) && !m.isInFlight && !reversed(m)
-const canLink = (m) => !hasPayment(m) && !reversed(m)
-const canIgnore = (m) => !hasPayment(m) && !reversed(m)
+// Döviz hareketleri kaydedilmez/bağlanmaz (ödeme elle girilip hareket yok sayılır)
+const canRecord = (m) => m.isTl && !hasPayment(m) && !m.isInFlight && !reversed(m)
+const canLink = (m) => m.isTl && !hasPayment(m) && !reversed(m)
+// Ödemesi olmayan her bekleyen hareket (bankada geri alınanlar dahil) yok sayılabilir
+const canIgnore = (m) => !hasPayment(m)
+const canCancelPayment = (m) => hasPayment(m) && (reversed(m) || m.reason === 'PayloadChangedInBank')
+const cancelMessage = computed(() => selected.value && !reversed(selected.value)
+  ? 'Bankada değişen hareketin bağlı ödemesi iptal edilecek (borçlar geri açılır); hareket yeni bilgileriyle yeniden kaydedilmek üzere incelemeye döner. Devam etmek istiyor musunuz?'
+  : 'Bankada geri alınan hareketin ödemesi iptal edilecek. Devam etmek istiyor musunuz?')
 
 const loadStatus = async () => {
   try {
@@ -220,7 +229,9 @@ const loadList = async () => {
   loading.value = true
   loadError.value = ''
   try {
-    const r = await bankMovementsService.getMovements({ status: tab.value, page: page.value, pageSize })
+    const r = await bankMovementsService.getMovements(tab.value === OTHER_TAB
+      ? { group: OTHER_TAB, page: page.value, pageSize }
+      : { status: tab.value, page: page.value, pageSize })
     items.value = Array.isArray(r) ? r : (r?.items ?? [])
     totalPages.value = Math.max(1, Number(r?.totalPages) || 1)
   } catch (e) {
@@ -240,8 +251,14 @@ const syncNow = async () => {
   syncing.value = true
   actionError.value = ''
   try {
-    await bankMovementsService.syncNow()
-    showSuccess('Banka hareketleri çekildi.')
+    const r = await bankMovementsService.syncNow()
+    // Çekim hatası da 200 ile döner (error alanı); yalnız hatasız çekimde başarı gösterilir
+    if (r?.error) {
+      actionError.value = `Banka hareketleri çekilemedi: ${r.error}`
+      showError(actionError.value)
+    } else {
+      showSuccess('Banka hareketleri çekildi.')
+    }
   } catch (e) {
     actionError.value = errorText(e, 'Banka hareketleri çekilemedi.')
     showError(actionError.value)
@@ -258,7 +275,8 @@ const askCancel = (m) => { selected.value = m; actionError.value = ''; showCance
 
 // Modal sonrası (başarı ya da hata) liste her zaman yenilenir
 const onDone = (r) => {
-  if (!r?.failed) showSuccess('İşlem tamamlandı.')
+  if (r?.message) showWarning(r.message)
+  else if (!r?.failed) showSuccess('İşlem tamamlandı.')
   reload()
 }
 
@@ -282,8 +300,9 @@ const submitNote = async () => {
 const doCancel = async () => {
   cancelling.value = true
   try {
-    await bankMovementsService.cancelPayment(selected.value.id)
-    showSuccess('Ödeme iptal edildi.')
+    const r = await bankMovementsService.cancelPayment(selected.value.id)
+    if (r?.message) showWarning(`Ödeme iptal edildi. ${r.message}`)
+    else showSuccess('Ödeme iptal edildi.')
   } catch (e) {
     actionError.value = errorText(e, 'Ödeme iptal edilemedi.')
     showError(actionError.value)

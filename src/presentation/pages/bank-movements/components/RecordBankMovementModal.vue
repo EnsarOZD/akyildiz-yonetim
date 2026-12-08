@@ -154,13 +154,14 @@ const save = async () => {
     const debtAllocations = selectedIds.value.length
       ? selectedIds.value.map((id) => ({ debtId: id, amount: Number(allocations.value[id]) || 0 }))
       : null
-    await bankMovementsService.record(props.movement.id, {
+    const r = await bankMovementsService.record(props.movement.id, {
       tenantId: personType.value === 'tenant' ? tenantId.value : null,
       ownerId: personType.value === 'owner' ? ownerId.value : null,
       debtAllocations
     })
     emit('update:modelValue', false)
-    emit('done')
+    // message: sunucu uyarısı (ör. ödeme zaten oluşmuştu, harekete bağlandı)
+    emit('done', { message: r?.message || null })
   } catch (e) {
     error.value = bankErrorText(e, 'Kayıt başarısız.')
     emit('done', { failed: true })

@@ -360,8 +360,10 @@ const bankSyncing = ref(false)
 const syncBankNow = async () => {
   bankSyncing.value = true
   try {
-    await bankMovementsService.syncNow()
-    showSuccess('Banka hareketleri çekildi.')
+    const r = await bankMovementsService.syncNow()
+    // Çekim hatası da 200 ile döner (error alanı); yalnız hatasız çekimde başarı gösterilir
+    if (r?.error) showError(`Banka hareketleri çekilemedi: ${r.error}`)
+    else showSuccess('Banka hareketleri çekildi.')
   } catch (e) {
     showError(errorText(e, 'Banka hareketleri çekilemedi.'))
   } finally {

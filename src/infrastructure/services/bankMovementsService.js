@@ -14,8 +14,10 @@ export const bankErrorText = (e, fallback) => {
 
 const bankMovementsService = {
   // status: Pending | Recorded | Ignored ... (sunucuda enum adı); yanıt: { items, totalCount, pageNumber, pageSize, totalPages }
-  async getMovements({ status = 'Pending', page = 1, pageSize = 50 } = {}) {
-    return apiService.get(base, { status, page, pageSize })
+  // group: 'other' → bağlanan, korunan, iptal edilen ve atlanan hareketler (status yok sayılır)
+  async getMovements({ status = 'Pending', group = null, page = 1, pageSize = 50 } = {}) {
+    const params = group ? { group, page, pageSize } : { status, page, pageSize }
+    return apiService.get(base, params)
   },
 
   // { enabled, lastSuccessAt, lastAttemptAt, lastError, isStale, pendingCount } (zamanlar UTC)
@@ -23,7 +25,7 @@ const bankMovementsService = {
     return apiService.get(`${base}/status`)
   },
 
-  // Ödeme oluşturur → { paymentId }. debtAllocations: [{ debtId, amount }] (isteğe bağlı)
+  // Ödeme oluşturur → { paymentId, message } (message: varsa uyarı). debtAllocations: [{ debtId, amount }] (isteğe bağlı)
   async record(id, { tenantId = null, ownerId = null, debtAllocations = null } = {}) {
     const result = await apiService.post(`${base}/${id}/record`, { tenantId, ownerId, debtAllocations })
     invalidateFinanceCaches()
@@ -50,6 +52,7 @@ const bankMovementsService = {
     return apiService.post(`${base}/${id}/keep-payment`, { note })
   },
 
+  // → { ran, processed, recorded, pending, error } — çekim hatası 200 yanıtında error alanıyla döner
   async syncNow() {
     return apiService.post(`${base}/sync-now`)
   }
