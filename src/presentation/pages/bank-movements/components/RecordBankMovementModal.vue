@@ -26,7 +26,7 @@
 
       <div v-if="personId">
         <div class="flex items-center justify-between mb-2">
-          <h4 class="text-xs font-bold uppercase tracking-widest text-slate-500">Açık borçlar (isteğe bağlı tahsis)</h4>
+          <h4 class="text-xs font-bold uppercase tracking-widest text-slate-500">Açık borçlar (hangisine yazılacağını seçin)</h4>
           <span v-if="selectedIds.length" class="text-xs text-slate-600">Tahsis: {{ formatMoney(totalAllocated) }} / {{ formatMoney(movement.amount) }}</span>
         </div>
         <div v-if="loadingDebts" class="flex justify-center py-4"><span class="loading loading-spinner loading-sm"></span></div>
@@ -35,20 +35,20 @@
           <div v-for="d in debts" :key="d.id" class="flex items-center gap-3 px-3 py-2 text-sm">
             <input type="checkbox" class="checkbox checkbox-xs checkbox-primary" :checked="selectedIds.includes(d.id)" @change="toggle(d)" />
             <div class="flex-1 min-w-0">
-              <p class="font-medium truncate">{{ d.description || debtLabel(d) }}</p>
+              <p class="font-medium truncate"><span class="badge badge-ghost badge-sm mr-1">{{ debtTypeLabel(d) }}</span>{{ d.description || debtLabel(d) }}</p>
               <p class="text-xs text-slate-500">Vade: {{ formatDate(d.dueDate) }} · Kalan {{ formatMoney(remaining(d)) }}</p>
             </div>
             <input v-if="selectedIds.includes(d.id)" type="number" step="0.01" min="0" v-model.number="allocations[d.id]" class="input input-bordered input-xs w-28 text-right" />
           </div>
         </div>
-        <p class="text-xs text-slate-500 mt-2">Hiç borç seçilmezse tutar sunucu tarafında en eski borçtan başlayarak dağıtılır.</p>
+        <p class="text-xs text-slate-500 mt-2">En az bir borç seçin. Seçilen borçlara yazılmayan tutar <template v-if="personType === 'tenant'">avansa geçer</template><template v-else>mal sahibinde avans olmadığı için kaydedilemez</template>.</p>
       </div>
 
       <p v-if="error" class="text-sm text-red-600 font-medium">{{ error }}</p>
     </div>
     <template #footer>
       <button class="btn btn-ghost" :disabled="saving" @click="$emit('update:modelValue', false)">Vazgeç</button>
-      <button class="btn btn-primary" :disabled="saving || !personId" @click="save">
+      <button class="btn btn-primary" :disabled="saving || !personId || loadingDebts || (debts.length > 0 && !selectedIds.length)" @click="save">
         <span v-if="saving" class="loading loading-spinner loading-xs mr-2"></span>
         Kaydet
       </button>
@@ -92,6 +92,8 @@ const debtLabel = (d) => `${d.periodYear || ''}${d.periodMonth ? '-' + String(d.
 const tenantName = (t) => t?.companyName || t?.company || t?.contactPersonName || t?.fullName || '-'
 const ownerName = (o) => o?.company || o?.fullName || [o?.firstName, o?.lastName].filter(Boolean).join(' ') || o?.name || '-'
 const round2 = (v) => Math.round(v * 100) / 100
+const DEBT_TYPES = { Aidat: 'Aidat', 0: 'Aidat', Electricity: 'Elektrik', 1: 'Elektrik', Water: 'Su', 2: 'Su' }
+const debtTypeLabel = (d) => DEBT_TYPES[d.type] ?? 'Borç'
 
 const toggle = (d) => {
   const i = selectedIds.value.indexOf(d.id)

@@ -154,7 +154,8 @@ const REASON_LABELS = {
   ReversedInBank: 'Bankada geri alındı',
   RecordFailed: 'Kayıt hatası',
   PayloadChangedInBank: 'Bankada değişti',
-  SplitChangedInBank: 'Bankada bölündü'
+  SplitChangedInBank: 'Bankada bölündü',
+  AwaitingAllocation: 'Tahsis bekliyor'
 }
 const STATUS_LABELS = {
   Recorded: 'Kaydedildi', Pending: 'Bekliyor', Ignored: 'Yok sayıldı', Skipped: 'Atlandı',

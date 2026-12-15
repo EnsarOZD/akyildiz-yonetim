@@ -115,6 +115,11 @@
             <input type="checkbox" class="toggle toggle-primary" v-model="settings.bankSyncEnabled" />
             <span class="label-text">Banka hareketlerini otomatik çek</span>
           </label>
+          <label class="label cursor-pointer justify-start gap-3">
+            <input type="checkbox" class="toggle toggle-primary" v-model="settings.bankSyncAutoRecord" />
+            <span class="label-text">Uygun hareketleri otomatik kaydet</span>
+          </label>
+          <p class="text-xs text-slate-600">Kapalıyken (önerilen) her giriş "Tahsis bekliyor" olarak Banka hareketleri listesine düşer; hangi borca yazılacağını siz seçersiniz. Açıkken tutar tek bir borca birebir eşitse o borca, değilse en eski borçtan başlayarak yazılır.</p>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="form-control">
               <label class="label"><span class="label-text">Başlangıç tarihi (açmak için zorunlu)</span></label>
@@ -331,7 +336,8 @@ const defaultSettings = () => ({
   bankSyncBaseUrl: '',
   bankSyncIntervalMinutes: 10,
   bankSyncStaleAfterMinutes: 60,
-  bankSyncDuplicateWindowDays: 3
+  bankSyncDuplicateWindowDays: 3,
+  bankSyncAutoRecord: false
 })
 
 const settings = ref(defaultSettings())
