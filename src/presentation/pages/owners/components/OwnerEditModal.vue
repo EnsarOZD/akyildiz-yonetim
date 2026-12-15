@@ -51,6 +51,18 @@
                 />
               </div>
             </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari kodu</span></label>
+              <input v-model="formData.netsisCariCode" type="text" maxlength="35" class="input input-bordered w-full font-bold" placeholder="Örn: 120.01.001" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari adı</span></label>
+              <input v-model="formData.netsisCariName" type="text" maxlength="250" class="input input-bordered w-full font-bold" />
+              <label class="label"><span class="label-text-alt text-[#8298ab]">Banka uygulamasındaki carinin adıyla aynı yazın</span></label>
+            </div>
+            </div>
           </div>
         </div>
 
@@ -155,6 +167,8 @@ const formData = ref({
   units: [],
   isActive: true,
   monthlyDues: 0,
+  netsisCariCode: '',
+  netsisCariName: '',
 });
 
 const { showSuccess, showError } = useNotification();
@@ -196,6 +210,8 @@ watch(() => props.visible, (newVal) => {
       units: [...(props.initialData.allUnits || [])],
       isActive: props.initialData.isActive ?? true,
       monthlyDues: props.initialData.monthlyDues ?? 0,
+      netsisCariCode: props.initialData.netsisCariCode || '',
+      netsisCariName: props.initialData.netsisCariName || '',
     };
     remindersEnabled.value = props.initialData.remindersEnabled !== false;
   }
@@ -218,6 +234,8 @@ const submitForm = () => {
     flats: formData.value.units,
     isActive: formData.value.isActive,
     monthlyDues: formData.value.monthlyDues,
+    netsisCariCode: (formData.value.netsisCariCode || '').trim() || null,
+    netsisCariName: (formData.value.netsisCariName || '').trim() || null,
   };
 
   emit('save', updateData);

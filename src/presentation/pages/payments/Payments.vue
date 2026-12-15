@@ -38,6 +38,14 @@
       </template>
     </PageHeader>
 
+    <!-- Banka senkronu eskime uyarısı (yalnız admin/manager) -->
+    <div v-if="bankStale" role="alert" class="alert alert-warning text-sm mb-6">
+      <span>
+        Banka hareketleri {{ bankStaleMinutes }} dakikadır alınamıyor.
+        <router-link to="/bank-movements" class="link font-semibold">Banka hareketleri</router-link>
+      </span>
+    </div>
+
     <!-- İstatistik Kartları -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       <div class="app-card group hover:shadow-xl hover:shadow-emerald-500/5 transition-all duration-300">
@@ -256,6 +264,7 @@
                     {{ getAvatarInitial(p.company) }}
                   </div>
                   <p class="text-[13.5px] font-black text-slate-800 leading-tight uppercase tracking-tight truncate group-hover:text-brand-600 transition-colors">{{ p.company }}</p>
+                  <span v-if="p.bankMovementId" class="badge badge-xs badge-info font-bold shrink-0" title="Banka hareketinden oluşturuldu">Banka</span>
                 </div>
               </td>
               <td class="px-4 py-3">
@@ -432,6 +441,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import settingsService, { DEFAULT_BANKS } from '@/infrastructure/services/settingsService'
 import { ROLES } from '@/core/constants/roles'
 import { useAuthStore } from '@/application/stores/auth'
+import bankMovementsService from '@/infrastructure/services/bankMovementsService'
 import PaymentModal from './PaymentModal.vue'
 import BaseModal from '@/presentation/components/common/BaseModal.vue'
 import PaginationBar from '@/presentation/components/common/PaginationBar.vue'
@@ -909,7 +919,20 @@ const paymentTypeStats = computed(() => {
   return Object.values(stats).sort((a, b) => b.total - a.total)
 })
 
+const bankStatus = ref(null)
+const bankStale = computed(() => !!bankStatus.value?.isStale)
+const bankStaleMinutes = computed(() => {
+  const t = bankStatus.value?.lastSuccessAt
+  if (!t) return '—'
+  return Math.max(1, Math.round((Date.now() - new Date(t).getTime()) / 60000))
+})
+const loadBankStatus = async () => {
+  if (![ROLES.ADMIN, ROLES.MANAGER].includes(authStore.role)) return
+  try { bankStatus.value = await bankMovementsService.getStatus() } catch { bankStatus.value = null }
+}
+
 onMounted(() => {
+  loadBankStatus()
   tenantsStore.fetchIfNeeded()
   paymentsStore.fetchAdvanceAccounts()
   paymentsStore.fetchIfNeeded()

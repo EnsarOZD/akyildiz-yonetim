@@ -167,6 +167,16 @@
                 <span class="label-text font-black uppercase tracking-widest text-[11px] text-[#5a7186]">Aktif Üyelik</span>
               </label>
             </div>
+
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari kodu</span></label>
+              <input v-model="tenant.netsisCariCode" type="text" maxlength="35" class="input input-bordered w-full font-bold" placeholder="Örn: 120.01.001" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari adı</span></label>
+              <input v-model="tenant.netsisCariName" type="text" maxlength="250" class="input input-bordered w-full font-bold" />
+              <label class="label"><span class="label-text-alt text-[#8298ab]">Banka uygulamasındaki carinin adıyla aynı yazın</span></label>
+            </div>
           </div>
         </div>
       </form>
@@ -221,7 +231,9 @@ function emptyTenant () {
     selectedFlatIds: [],
     floorNumber: null,
     monthlyAidat: 0,
-    isActive: true
+    isActive: true,
+    netsisCariCode: '',
+    netsisCariName: ''
   }
 }
 
@@ -312,6 +324,8 @@ function handleSave () {
     identityNumber: tenant.value.identityNumber.trim(),
     contactPersonName: tenant.value.contactPersonName.trim(),
     contactPersonPhone: tenant.value.contactPersonPhone.trim(),
+    netsisCariCode: (tenant.value.netsisCariCode || '').trim() || null,
+    netsisCariName: (tenant.value.netsisCariName || '').trim() || null,
     flatIds: ids.length > 1 ? ids : undefined,
     flatId: ids.length === 1 ? ids[0] : (tenant.value.flatId || null),
   }

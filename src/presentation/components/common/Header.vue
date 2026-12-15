@@ -415,6 +415,7 @@ const setTabsBasedOnRole = (role) => {
     ]
     if ([ROLES.ADMIN, ROLES.MANAGER].includes(r)) {
       tabs.value.push({ label: 'Yönetim', value: 'management', children: [
+        { label: 'Banka Hareketleri', route: '/bank-movements', desc: 'Bankadan gelen tahsilatlar' },
         { label: 'Otomasyon', route: '/automation', desc: 'Hatırlatma ve zamanlanmış işler' },
         { label: 'Personel',  route: '/payroll',    desc: 'Bordro ve maaşlar' },
       ]})

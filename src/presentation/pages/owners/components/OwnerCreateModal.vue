@@ -54,6 +54,18 @@
                 />
               </div>
             </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari kodu</span></label>
+              <input v-model="owner.netsisCariCode" type="text" maxlength="35" class="input input-bordered w-full font-bold" placeholder="Örn: 120.01.001" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari adı</span></label>
+              <input v-model="owner.netsisCariName" type="text" maxlength="250" class="input input-bordered w-full font-bold" />
+              <label class="label"><span class="label-text-alt text-[#8298ab]">Banka uygulamasındaki carinin adıyla aynı yazın</span></label>
+            </div>
+            </div>
           </div>
         </div>
 
@@ -139,6 +151,8 @@ const owner = ref({
   phone: '',
   email: '',
   units: [],
+  netsisCariCode: '',
+  netsisCariName: '',
 });
 
 const unitError = ref('');
@@ -166,7 +180,9 @@ const submitForm = () => {
     email: owner.value.email,
     apartmentNumber: owner.value.units[0] || '',
     monthlyDues: 0,
-    flats: owner.value.units
+    flats: owner.value.units,
+    netsisCariCode: (owner.value.netsisCariCode || '').trim() || null,
+    netsisCariName: (owner.value.netsisCariName || '').trim() || null
   };
 
   emit('save', commandData);
@@ -174,7 +190,7 @@ const submitForm = () => {
 
 watch(() => props.visible, (newVal) => {
   if (newVal) {
-    owner.value = { name: '', phone: '', email: '', units: [] };
+    owner.value = { name: '', phone: '', email: '', units: [], netsisCariCode: '', netsisCariName: '' };
     unitError.value = '';
   }
 });

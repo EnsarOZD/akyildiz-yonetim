@@ -148,6 +148,16 @@
                 <span class="label-text font-black uppercase tracking-widest text-[11px] text-[#5a7186]">Üyelik Aktif</span>
               </label>
             </div>
+
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari kodu</span></label>
+              <input v-model="form.netsisCariCode" type="text" maxlength="35" class="input input-bordered w-full font-bold" placeholder="Örn: 120.01.001" />
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text">Netsis cari adı</span></label>
+              <input v-model="form.netsisCariName" type="text" maxlength="250" class="input input-bordered w-full font-bold" />
+              <label class="label"><span class="label-text-alt text-[#8298ab]">Banka uygulamasındaki carinin adıyla aynı yazın</span></label>
+            </div>
           </div>
         </div>
       </form>
@@ -253,7 +263,9 @@ watch(() => props.tenant, (t) => {
     floorNumber: null,
     selectedFlatIds: [...initialFlatIds],
     monthlyAidat: Number(t.monthlyAidat ?? 0),
-    isActive: Boolean(t.isActive)
+    isActive: Boolean(t.isActive),
+    netsisCariCode: t.netsisCariCode || '',
+    netsisCariName: t.netsisCariName || ''
   }
 }, { immediate: true })
 
@@ -284,6 +296,8 @@ const save = () => {
     contactPersonName: f.contactPersonName.trim(),
     contactPersonPhone: f.contactPersonPhone.trim(),
     contactPersonEmail: f.contactPersonEmail.trim(),
+    netsisCariCode: (f.netsisCariCode || '').trim() || null,
+    netsisCariName: (f.netsisCariName || '').trim() || null,
     flatIds: f.selectedFlatIds || []
   }
 
